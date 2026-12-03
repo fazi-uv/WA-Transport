@@ -7,6 +7,12 @@ import './index.css'
 
 type Mode = 'customer' | 'driver' | 'admin'
 
+const MODES: { id: Mode; label: string; icon: string }[] = [
+  { id: 'customer', label: 'Customer', icon: '🚕' },
+  { id: 'driver', label: 'Driver', icon: '🧑‍✈️' },
+  { id: 'admin', label: 'Admin', icon: '🔐' },
+]
+
 export default function App() {
   const [mode, setMode] = useState<Mode>('customer')
   return (
@@ -16,11 +22,6 @@ export default function App() {
           <span className="logo">WA</span>
           <div><strong>WA Transport</strong><small>Rides across Sydney · NSW</small></div>
         </div>
-        <nav className="mode-switch" aria-label="Choose your side of the app">
-          <button className={mode === 'customer' ? 'active' : ''} onClick={() => setMode('customer')}>🚕 Customer</button>
-          <button className={mode === 'driver' ? 'active' : ''} onClick={() => setMode('driver')}>🧑‍✈️ Driver</button>
-          <button className={mode === 'admin' ? 'active' : ''} onClick={() => setMode('admin')}>🔐 Admin Panel</button>
-        </nav>
       </header>
       <main>
         {mode === 'customer' && <CustomerApp />}
@@ -31,6 +32,14 @@ export default function App() {
         WA Transport · Launch city: Sydney, NSW · wa-transport.com.au
         {isMockMode && ' · Demo mode — backend (Render) not connected yet; bookings and OTP use local demo data.'}
       </footer>
+      <nav className="bottom-nav" aria-label="Choose your side of the app">
+        {MODES.map((m) => (
+          <button key={m.id} className={mode === m.id ? 'active' : ''} onClick={() => setMode(m.id)} aria-current={mode === m.id ? 'page' : undefined}>
+            <span className="nav-ic" aria-hidden="true">{m.icon}</span>
+            <span>{m.label}</span>
+          </button>
+        ))}
+      </nav>
     </div>
   )
 }

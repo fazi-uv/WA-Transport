@@ -231,6 +231,8 @@ export default function CustomerApp() {
       {tab === 'book' && (
         <div className="book-grid">
           <div>
+            <h2 className="sheet-title">Where are you going?</h2>
+            <p><span className="avail"><i />Drivers near you · Available now</span></p>
             <PlaceField label="Pickup" value={pickup} onPick={setPickup} placeholder="Where from? e.g. Circular Quay" />
             <PlaceField label="Drop-off" value={dropoff} onPick={setDropoff} placeholder="Where to? e.g. Bondi Beach" />
             {route && <p className="route-line">🛣️ {route.km} km · about {route.min} min · Sydney</p>}
@@ -246,8 +248,9 @@ export default function CustomerApp() {
                 const f = route ? calcFare(fares[c.id], route.km, route.min) : 0
                 return (
                   <button key={c.id} className={rideClass === c.id ? 'class-card selected' : 'class-card'} onClick={() => setRideClass(c.id)}>
-                    <strong>{c.id}</strong><span>{c.blurb}</span><span>{c.seats} · {c.eta}</span>
-                    <b>{route ? aud(f) : '—'}</b>
+                    <span className="car-photo"><img src={c.photo} alt={`${c.id} — ${c.blurb}`} loading="lazy" /></span>
+                    <span className="nm"><b>{c.id}</b><small>{c.blurb} · {c.seats}</small></span>
+                    <span className="fare">{route ? aud(f) : '—'}<span className="eta">{c.eta}</span></span>
                   </button>
                 )
               })}

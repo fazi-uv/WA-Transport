@@ -5,11 +5,11 @@
 export interface FareRates { base: number; perKm: number; perMin: number }
 export type RideClass = 'Standard' | 'Comfort' | 'XL' | 'Premium'
 
-export const RIDE_CLASSES: { id: RideClass; blurb: string; seats: string; eta: string }[] = [
-  { id: 'Standard', blurb: 'Affordable, everyday rides', seats: '4 seats', eta: '3 min away' },
-  { id: 'Comfort', blurb: 'Newer cars, extra legroom', seats: '4 seats', eta: '5 min away' },
-  { id: 'XL', blurb: 'Room for 6 + luggage', seats: '6 seats', eta: '7 min away' },
-  { id: 'Premium', blurb: 'Luxury cars, top drivers', seats: '4 seats', eta: '6 min away' },
+export const RIDE_CLASSES: { id: RideClass; blurb: string; seats: string; eta: string; photo: string }[] = [
+  { id: 'Standard', blurb: 'Affordable, everyday rides', seats: '4 seats', eta: '3 min away', photo: '/images/cars/car-standard.jpg' },
+  { id: 'Comfort', blurb: 'Newer cars, extra legroom', seats: '4 seats', eta: '5 min away', photo: '/images/cars/car-comfort.jpg' },
+  { id: 'XL', blurb: 'Room for 6 + luggage', seats: '6 seats', eta: '7 min away', photo: '/images/cars/car-xl.jpg' },
+  { id: 'Premium', blurb: 'Luxury cars, top drivers', seats: '4 seats', eta: '6 min away', photo: '/images/cars/car-premium.jpg' },
 ]
 
 export const DEFAULT_FARES: Record<RideClass, FareRates> = {

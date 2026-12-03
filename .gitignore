@@ -6,3 +6,4 @@ dist
 .DS_Store
 server/uploads
 uploads
+public/images/cars/*.jpg
