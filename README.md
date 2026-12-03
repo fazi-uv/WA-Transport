@@ -1,6 +1,6 @@
 # WA Transport — React frontend
 
-Uber-style ride app for Sydney, Australia. Launch city: Sydney. Domain: **wa-transport.com.au**.
+Uber-style ride app for Sydney, Australia. Launch city: Sydney. Domain: **watransport.com.au** (Cloudflare zone, active).
 
 - **Customer**: welcome → email OTP sign-in (6-digit code) → booking with Sydney pickup/drop-off autocomplete → 4 ride classes (Standard, Comfort, XL, Premium) → finding driver → live trip tracking → receipt with rating/tip → My Rides, Payments, Profile.
 - **Driver** (separate sign-in + dashboard): go-online home with Sydney demand map, **Available Rides board** (every live ride — any driver picks any ride), job requests, job flow, earnings, NSW documents.
@@ -29,6 +29,6 @@ VITE_GOOGLE_MAPS_API_KEY=     # Maps JavaScript API + Places (AU-restricted)
 
 ## Deploy
 
-- **Cloudflare Pages** (frontend): connect this repo, build command `npm run build`, output directory `dist`. Custom domain `wa-transport.com.au` (already on Cloudflare). SPA fallback is in `public/_redirects`.
+- **Cloudflare Pages** (frontend): project `wa-transport` linked to this repo, build command `npm run build`, output directory `dist`, live at `wa-transport.pages.dev`. Custom domain `watransport.com.au` (already on Cloudflare). SPA fallback is in `public/_redirects`.
 - **Backend**: Node.js on Render — built separately; the frontend calls `VITE_API_URL` (`/api/auth/*`, `/api/admin/*`, `/api/rides/*`).
 - **Email OTP**: sent from the owner's Gmail via Gmail SMTP on the backend (app password in Render env vars). Later: Amazon SES for email, SNS for SMS.
