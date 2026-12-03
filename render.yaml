@@ -1,0 +1,29 @@
+# Render Blueprint for the WA Transport backend.
+# Create the service from this file in the Render dashboard (New + > Blueprint)
+# or create a Web Service manually with the same settings.
+# Secrets (MONGODB_URI, SMTP_*, ADMIN_*) are set in the Render dashboard,
+# never in this file.
+services:
+  - type: web
+    name: wa-transport-api
+    env: node
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_DB
+        value: wa-transport
+      - key: MONGODB_URI
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
