@@ -3,6 +3,9 @@
 // A driver does NOT sign in directly: first they apply with name, mobile,
 // licence number + licence photo. The owner reviews it; ONLY after approval
 // does the driver get an OTP (email). Pending / rejected = no code, no account.
+// TESTING ONLY (3 Dec 2026, owner asked): OTP is OFF for now — "skip code"
+// buttons go straight to the driver board so the rest can be tested.
+// Remove them (and this note) before real launch.
 import { useEffect, useState } from 'react'
 import { SAMPLE_DRIVER, SYDNEY_PLACES, aud, type AvailableRide } from '../data'
 import { demoApproveDriverApplication, fetchAvailableRides, getDriverApplicationStatus, isMockMode, requestOtp, submitDriverApplication, verifyOtp } from '../api'
@@ -161,6 +164,8 @@ export default function DriverApp() {
         </div>
         {error && <p className="error">{error}</p>}
         <button className="btn primary block" disabled={busy} onClick={submitApplication}>{busy ? 'Submitting…' : 'Submit my application'}</button>
+        <button className="link-btn" onClick={() => setStage('home')}>Testing only — skip sign-in &amp; preview driver board</button>
+        <p className="note">Testing only: OTP is off for now. Turn it back on before real launch.</p>
         <hr />
         <p className="muted">Already applied? Check your application status:</p>
         <div className="field"><label>Your email</label>
@@ -201,6 +206,7 @@ export default function DriverApp() {
             </div>
             {error && <p className="error">{error}</p>}
             <button className="btn primary block" disabled={busy} onClick={sendOtp}>{busy ? 'Sending…' : 'Send me the code'}</button>
+            <button className="link-btn" onClick={() => setStage('home')}>Testing only — skip code &amp; go online</button>
           </>
         ) : (
           <>
@@ -209,6 +215,7 @@ export default function DriverApp() {
             {isMockMode && <p className="note">Demo mode — any 6 digits will verify. The backend will send the real code by email.</p>}
             {error && <p className="error">{error}</p>}
             <button className="btn primary block" disabled={otp.length !== 6} onClick={doVerify}>Verify &amp; go online</button>
+            <button className="link-btn" onClick={() => setStage('home')}>Testing only — skip code &amp; go online</button>
             <button className="link-btn" onClick={sendOtp}>Resend code</button>
           </>
         )}
