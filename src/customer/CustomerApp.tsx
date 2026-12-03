@@ -1,4 +1,7 @@
 // Customer side: welcome → email OTP → booking → finding driver → live trip → receipt.
+// TESTING ONLY (3 Dec 2026, owner asked): OTP is OFF for now — a "skip code"
+// button on the sign-in screen goes straight to booking so the rest can be
+// tested. Remove it (and this note) before real launch.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DEFAULT_FARES, RIDE_CLASSES, SAMPLE_DRIVER, SYDNEY_PLACES, aud, calcFare, estimateRoute, loadFares, normaliseAuMobile, validateAuMobile, type Place, type RideClass } from '../data'
 import { isMockMode, requestOtp, verifyOtp } from '../api'
@@ -137,6 +140,8 @@ export default function CustomerApp() {
             </div>
             {otpError && <p className="error">{otpError}</p>}
             <button className="btn primary block" onClick={sendOtp}>Send me the code</button>
+            <button className="link-btn" onClick={() => setStage('booking')}>Testing only — skip code &amp; continue</button>
+            <p className="note">Testing only: OTP is off for now. Turn it back on before real launch.</p>
             <button className="link-btn" onClick={() => setStage('welcome')}>← Back</button>
           </>
         ) : (
@@ -146,6 +151,7 @@ export default function CustomerApp() {
             {otpNote && <p className="note">{otpNote}</p>}
             {otpError && <p className="error">{otpError}</p>}
             <button className="btn primary block" disabled={otp.length !== 6} onClick={doVerify}>Verify &amp; continue</button>
+            <button className="link-btn" onClick={() => setStage('booking')}>Testing only — skip code &amp; continue</button>
             <div className="row-between">
               <button className="link-btn" onClick={sendOtp}>Resend code</button>
               <button className="link-btn" onClick={() => { setOtpSent(false); setOtp('') }}>Use a different email</button>
