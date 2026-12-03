@@ -1,0 +1,181 @@
+// Driver side: separate sign-in, go-online home, Available Rides board,
+// job requests, job flow, earnings, NSW documents.
+import { useState } from 'react'
+import { AVAILABLE_RIDES, SAMPLE_DRIVER, SYDNEY_PLACES, aud, type AvailableRide } from '../data'
+import { isMockMode, requestOtp, verifyOtp } from '../api'
+import MapView from '../components/MapView'
+import ChatBox from '../components/ChatBox'
+import OtpInput from '../components/OtpInput'
+
+type Stage = 'auth' | 'home'
+type Tab = 'board' | 'requests' | 'earnings' | 'documents'
+
+export default function DriverApp() {
+  const [stage, setStage] = useState<Stage>('auth')
+  const [email, setEmail] = useState('')
+  const [otp, setOtp] = useState('')
+  const [otpSent, setOtpSent] = useState(false)
+  const [error, setError] = useState('')
+  const [online, setOnline] = useState(true)
+  const [tab, setTab] = useState<Tab>('board')
+  const [accepted, setAccepted] = useState<AvailableRide | null>(null)
+  const [jobState, setJobState] = useState<'to-pickup' | 'on-trip' | 'done'>('to-pickup')
+  const [chatOpen, setChatOpen] = useState(false)
+  const [locPermission, setLocPermission] = useState<'unknown' | 'granted' | 'denied'>('unknown')
+
+  const sendOtp = async () => {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setError('Enter a valid email address.'); return }
+    setError('')
+    await requestOtp(email)
+    setOtpSent(true)
+  }
+  const doVerify = async () => {
+    if (otp.length !== 6) return
+    if (await verifyOtp(email, otp)) setStage('home')
+    else setError('That code didn’t match. Try again or resend it.')
+  }
+
+  const requestLocation = () => {
+    if (!navigator.geolocation) { setLocPermission('denied'); return }
+    navigator.geolocation.getCurrentPosition(
+      () => setLocPermission('granted'),
+      () => setLocPermission('denied'),
+      { timeout: 8000 },
+    )
+  }
+
+  const accept = (ride: AvailableRide) => {
+    setAccepted(ride)
+    setJobState('to-pickup')
+    setTab('board')
+  }
+
+  if (stage === 'auth') {
+    return (
+      <div className="panel narrow">
+        <h2>Driver sign-in</h2>
+        <p className="muted">Drivers sign in separately from customers — email + 6-digit code.</p>
+        {!otpSent ? (
+          <>
+            <div className="field"><label>Driver email</label>
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="driver@example.com" />
+            </div>
+            {error && <p className="error">{error}</p>}
+            <button className="btn primary block" onClick={sendOtp}>Send me the code</button>
+          </>
+        ) : (
+          <>
+            <p>Code sent to <strong>{email}</strong></p>
+            <OtpInput value={otp} onChange={(v) => { setOtp(v); setError('') }} />
+            {isMockMode && <p className="note">Demo mode — any 6 digits will verify. The backend will send the real code by email.</p>}
+            {error && <p className="error">{error}</p>}
+            <button className="btn primary block" disabled={otp.length !== 6} onClick={doVerify}>Verify &amp; go online</button>
+            <button className="link-btn" onClick={sendOtp}>Resend code</button>
+          </>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <div className="panel">
+      <div className="driver-head">
+        <div><h2>Hi, {SAMPLE_DRIVER.name}</h2><p className="muted">{SAMPLE_DRIVER.car} · {SAMPLE_DRIVER.plate} · ★ {SAMPLE_DRIVER.rating}</p></div>
+        <button className={online ? 'btn online' : 'btn ghost'} onClick={() => setOnline((v) => !v)}>
+          {online ? '● Online — receiving rides' : '○ Go online'}
+        </button>
+      </div>
+
+      {locPermission === 'unknown' && (
+        <div className="notice">📍 WA Transport needs your live location while you’re online so riders can see you coming.
+          <button className="btn primary" onClick={requestLocation}>Share my live location</button>
+        </div>
+      )}
+      {locPermission === 'granted' && <p className="ok">✓ Live location sharing is on — only while you’re online.</p>}
+      {locPermission === 'denied' && <p className="error">Location was not shared. Riders won’t see you on the map until you allow it.</p>}
+
+      <MapView from={SYDNEY_PLACES[0]} to={SYDNEY_PLACES[2]} />
+      <p className="muted">Sydney demand right now: <strong>High</strong> around Circular Quay &amp; the Airport · 6 rides waiting</p>
+
+      {accepted && (
+        <div className="job-card">
+          <h3>Your active job — {accepted.id}</h3>
+          <p><strong>{accepted.pickup} → {accepted.dropoff}</strong> · {accepted.km} km · {accepted.min} min · Rider {accepted.rider}</p>
+          <p>You earn <strong>{aud(accepted.earn)}</strong> (fare {aud(accepted.fare)})</p>
+          <div className="btn-row">
+            {jobState === 'to-pickup' && <button className="btn primary" onClick={() => setJobState('on-trip')}>I’ve arrived — start trip</button>}
+            {jobState === 'on-trip' && <button className="btn primary" onClick={() => setJobState('done')}>Drop-off done — complete job</button>}
+            {jobState === 'done' && <button className="btn ghost" onClick={() => { setAccepted(null); setJobState('to-pickup') }}>Done ✓ — back to the board</button>}
+            <button className="btn secondary" onClick={() => setChatOpen((v) => !v)}>{chatOpen ? 'Hide chat' : `💬 Chat with ${accepted.rider}`}</button>
+          </div>
+          {chatOpen && <ChatBox peerName={accepted.rider} initial={[{ id: 'd1', from: 'them', text: 'Hi! I’m at the main entrance, wearing a blue jacket.', time: '2:01 pm' }]} />}
+        </div>
+      )}
+
+      <div className="tabs">
+        {(['board', 'requests', 'earnings', 'documents'] as Tab[]).map((t) => (
+          <button key={t} className={tab === t ? 'tab active' : 'tab'} onClick={() => setTab(t)}>
+            {t === 'board' ? 'Available Rides' : t === 'requests' ? 'Job Requests' : t === 'earnings' ? 'Earnings' : 'Documents'}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'board' && (
+        <div>
+          <h3>Available Rides — pick any ride you want</h3>
+          <p className="muted">Every live ride in Sydney is on this board. Accept whichever suits you — then you’ll see the rider’s pickup point and live location.</p>
+          {!online && <p className="error">You’re offline. Go online to accept rides.</p>}
+          {AVAILABLE_RIDES.map((r) => (
+            <div key={r.id} className="ride-row">
+              <div><strong>{r.pickup} → {r.dropoff}</strong><br /><span className="muted">{r.km} km · {r.min} min · Rider {r.rider} · {r.requestedAgo}</span></div>
+              <div className="ride-earn"><b>You earn {aud(r.earn)}</b><span className="muted">fare {aud(r.fare)}</span></div>
+              <button className="btn primary" disabled={!online || accepted?.id === r.id} onClick={() => accept(r)}>
+                {accepted?.id === r.id ? 'Accepted ✓' : 'Accept ride'}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === 'requests' && (
+        <div>
+          <h3>Job requests pushed to you</h3>
+          {AVAILABLE_RIDES.slice(0, 3).map((r) => (
+            <div key={r.id} className="ride-row">
+              <div><strong>{r.pickup} → {r.dropoff}</strong><br /><span className="muted">{r.rider} · {r.requestedAgo}</span></div>
+              <b>{aud(r.earn)}</b>
+              <button className="btn primary" disabled={!online} onClick={() => accept(r)}>Accept</button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === 'earnings' && (
+        <div>
+          <h3>Earnings</h3>
+          <div className="earn-grid">
+            <div className="earn-card"><span>Today</span><b>$186.40</b><small>9 trips</small></div>
+            <div className="earn-card"><span>This week</span><b>$1,142.90</b><small>52 trips</small></div>
+            <div className="earn-card"><span>This month</span><b>$4,380.20</b><small>214 trips</small></div>
+          </div>
+          <p className="muted">Payouts go to your Australian bank account weekly. Tips are yours in full.</p>
+        </div>
+      )}
+
+      {tab === 'documents' && (
+        <div>
+          <h3>NSW documents &amp; profile</h3>
+          {[
+            ['NSW Driver Licence', 'Verified ✓', 'Expires 14 Mar 2028'],
+            ['NSW Driver Authority (DA)', 'Verified ✓', 'Expires 02 Jul 2027'],
+            ['Vehicle registration — CT·27·WA', 'Verified ✓', 'Expires 19 Nov 2027'],
+            ['Vehicle inspection', 'Verified ✓', 'Done 03 Oct 2026'],
+            ['Working With Children Check', 'Not required', 'Rideshare only'],
+          ].map(([name, status, detail]) => (
+            <div key={name} className="ride-row"><div><strong>{name}</strong><br /><span className="muted">{detail}</span></div><span className="badge">{status}</span></div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
