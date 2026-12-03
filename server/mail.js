@@ -22,11 +22,18 @@ function isConfigured() {
 function getTransporter() {
   if (transporter) return transporter;
   if (!isConfigured()) return null;
+  // Timeouts are essential: without them a stuck SMTP connection hangs the
+  // OTP request forever (seen 3 Dec 2026: request-otp timed out at 30s and
+  // 60s with no response and no email delivered). Fail fast instead so the
+  // exact error lands in the Render logs.
   transporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST || 'smtp.gmail.com',
     port: Number(process.env.SMTP_PORT || 587),
     secure: Number(process.env.SMTP_PORT || 587) === 465,
     auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 20000,
   });
   return transporter;
 }
