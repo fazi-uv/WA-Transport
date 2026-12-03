@@ -77,6 +77,8 @@ export interface AvailableRide {
   fare: number; earn: number; rider: string; requestedAgo: string;
 }
 
+// Legacy sample data — NOT shown anywhere in the app. The driver board loads
+// real rides only from GET /api/rides/available (see api.ts).
 export const AVAILABLE_RIDES: AvailableRide[] = [
   { id: 'WT-1042', pickup: 'Circular Quay', dropoff: 'Bondi Beach', km: 9.8, min: 22, fare: 24.6, earn: 19.4, rider: 'Sarah', requestedAgo: '1 min ago' },
   { id: 'WT-1043', pickup: 'Sydney Airport (SYD)', dropoff: 'Sydney CBD', km: 8.4, min: 18, fare: 21.3, earn: 16.8, rider: 'James', requestedAgo: '2 min ago' },

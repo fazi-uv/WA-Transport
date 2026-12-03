@@ -1,8 +1,8 @@
 // Driver side: separate sign-in, go-online home, Available Rides board,
 // job requests, job flow, earnings, NSW documents.
-import { useState } from 'react'
-import { AVAILABLE_RIDES, SAMPLE_DRIVER, SYDNEY_PLACES, aud, type AvailableRide } from '../data'
-import { isMockMode, requestOtp, verifyOtp } from '../api'
+import { useEffect, useState } from 'react'
+import { SAMPLE_DRIVER, SYDNEY_PLACES, aud, type AvailableRide } from '../data'
+import { fetchAvailableRides, isMockMode, requestOtp, verifyOtp } from '../api'
 import MapView from '../components/MapView'
 import ChatBox from '../components/ChatBox'
 import OtpInput from '../components/OtpInput'
@@ -22,6 +22,18 @@ export default function DriverApp() {
   const [jobState, setJobState] = useState<'to-pickup' | 'on-trip' | 'done'>('to-pickup')
   const [chatOpen, setChatOpen] = useState(false)
   const [locPermission, setLocPermission] = useState<'unknown' | 'granted' | 'denied'>('unknown')
+  // Real rides only — loaded from the backend. In demo/mock mode this stays
+  // empty on purpose: no fake/sample rides are ever shown on the board.
+  const [rides, setRides] = useState<AvailableRide[]>([])
+  const [ridesLoading, setRidesLoading] = useState(false)
+  useEffect(() => {
+    if (stage !== 'home') return
+    if (isMockMode) { setRides([]); return }
+    setRidesLoading(true)
+    fetchAvailableRides()
+      .then((list) => setRides(list))
+      .finally(() => setRidesLoading(false))
+  }, [stage])
 
   const sendOtp = async () => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setError('Enter a valid email address.'); return }
@@ -95,7 +107,7 @@ export default function DriverApp() {
       {locPermission === 'denied' && <p className="error">Location was not shared. Riders won’t see you on the map until you allow it.</p>}
 
       <MapView from={SYDNEY_PLACES[0]} to={SYDNEY_PLACES[2]} />
-      <p className="muted">Sydney demand right now: <strong>High</strong> around Circular Quay &amp; the Airport · 6 rides waiting</p>
+      <p className="muted">{ridesLoading ? 'Checking for live rides…' : rides.length > 0 ? `Sydney demand right now: ${rides.length} ride${rides.length === 1 ? '' : 's'} waiting` : 'No rides waiting right now — real bookings will appear here as soon as a customer books.'}</p>
 
       {accepted && (
         <div className="job-card">
@@ -123,9 +135,13 @@ export default function DriverApp() {
       {tab === 'board' && (
         <div>
           <h3>Available Rides — pick any ride you want</h3>
-          <p className="muted">Every live ride in Sydney is on this board. Accept whichever suits you — then you’ll see the rider’s pickup point and live location.</p>
+          <p className="muted">Only real, live rides in Sydney appear on this board — no sample or fake rides. Accept whichever suits you — then you’ll see the rider’s pickup point and live location.</p>
           {!online && <p className="error">You’re offline. Go online to accept rides.</p>}
-          {AVAILABLE_RIDES.map((r) => (
+          {ridesLoading && <p className="muted">Checking for live rides…</p>}
+          {!ridesLoading && rides.length === 0 && (
+            <div className="notice">No rides available right now. As soon as a real customer books a ride in Sydney, it will show up here automatically. {isMockMode && 'The backend is not connected yet, so no live rides can arrive until then.'}</div>
+          )}
+          {rides.map((r) => (
             <div key={r.id} className="ride-row">
               <div><strong>{r.pickup} → {r.dropoff}</strong><br /><span className="muted">{r.km} km · {r.min} min · Rider {r.rider} · {r.requestedAgo}</span></div>
               <div className="ride-earn"><b>You earn {aud(r.earn)}</b><span className="muted">fare {aud(r.fare)}</span></div>
@@ -140,7 +156,8 @@ export default function DriverApp() {
       {tab === 'requests' && (
         <div>
           <h3>Job requests pushed to you</h3>
-          {AVAILABLE_RIDES.slice(0, 3).map((r) => (
+          {rides.length === 0 && <p className="muted">No job requests right now — only real bookings will appear here.</p>}
+          {rides.slice(0, 3).map((r) => (
             <div key={r.id} className="ride-row">
               <div><strong>{r.pickup} → {r.dropoff}</strong><br /><span className="muted">{r.rider} · {r.requestedAgo}</span></div>
               <b>{aud(r.earn)}</b>
@@ -154,11 +171,11 @@ export default function DriverApp() {
         <div>
           <h3>Earnings</h3>
           <div className="earn-grid">
-            <div className="earn-card"><span>Today</span><b>$186.40</b><small>9 trips</small></div>
-            <div className="earn-card"><span>This week</span><b>$1,142.90</b><small>52 trips</small></div>
-            <div className="earn-card"><span>This month</span><b>$4,380.20</b><small>214 trips</small></div>
+            <div className="earn-card"><span>Today</span><b>$0.00</b><small>0 trips</small></div>
+            <div className="earn-card"><span>This week</span><b>$0.00</b><small>0 trips</small></div>
+            <div className="earn-card"><span>This month</span><b>$0.00</b><small>0 trips</small></div>
           </div>
-          <p className="muted">Payouts go to your Australian bank account weekly. Tips are yours in full.</p>
+          <p className="muted">No real trips yet — earnings here only count real completed rides, never sample figures. Payouts go to your Australian bank account weekly. Tips are yours in full.</p>
         </div>
       )}
 

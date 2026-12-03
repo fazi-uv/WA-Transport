@@ -57,3 +57,18 @@ export async function adminLogin(email: string, password: string): Promise<boole
 export function adminToken(): string | null {
   try { return sessionStorage.getItem('wa-admin-token') } catch { return null }
 }
+
+export interface AvailableRideDto {
+  id: string; pickup: string; dropoff: string; km: number; min: number
+  fare: number; earn: number; rider: string; requestedAgo: string
+}
+
+/**
+ * Real available rides, from the backend only.
+ * Returns [] in mock mode — the driver board must NEVER show fake/sample
+ * rides. Real rides appear only when a real customer books one.
+ */
+export async function fetchAvailableRides(): Promise<AvailableRideDto[]> {
+  const r = await api<AvailableRideDto[]>('/api/rides/available')
+  return r ?? []
+}

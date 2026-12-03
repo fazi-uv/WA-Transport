@@ -1,6 +1,6 @@
 // Customer side: welcome → email OTP → booking → finding driver → live trip → receipt.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AVAILABLE_RIDES, DEFAULT_FARES, RIDE_CLASSES, SAMPLE_DRIVER, SYDNEY_PLACES, aud, calcFare, estimateRoute, loadFares, normaliseAuMobile, validateAuMobile, type Place, type RideClass } from '../data'
+import { DEFAULT_FARES, RIDE_CLASSES, SAMPLE_DRIVER, SYDNEY_PLACES, aud, calcFare, estimateRoute, loadFares, normaliseAuMobile, validateAuMobile, type Place, type RideClass } from '../data'
 import { isMockMode, requestOtp, verifyOtp } from '../api'
 import { suggestPlaces } from '../maps'
 import MapView from '../components/MapView'
@@ -270,7 +270,7 @@ export default function CustomerApp() {
               <b>{aud(r.fare)}</b>
             </div>
           ))}
-          <p className="muted">Live rides appear here once the backend is connected. ({AVAILABLE_RIDES.length} rides are live on the driver board right now.)</p>
+          <p className="muted">Live rides appear here once the backend is connected. No sample rides are shown — only real bookings.</p>
         </div>
       )}
 
