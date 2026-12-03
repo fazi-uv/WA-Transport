@@ -1,18 +1,32 @@
-// Driver side: separate sign-in, go-online home, Available Rides board,
-// job requests, job flow, earnings, NSW documents.
+// Driver side: approval-first onboarding, go-online home, Available Rides
+// board, job requests, job flow, earnings, NSW documents.
+// A driver does NOT sign in directly: first they apply with name, mobile,
+// licence number + licence photo. The owner reviews it; ONLY after approval
+// does the driver get an OTP (email). Pending / rejected = no code, no account.
 import { useEffect, useState } from 'react'
 import { SAMPLE_DRIVER, SYDNEY_PLACES, aud, type AvailableRide } from '../data'
-import { fetchAvailableRides, isMockMode, requestOtp, verifyOtp } from '../api'
+import { demoApproveDriverApplication, fetchAvailableRides, getDriverApplicationStatus, isMockMode, requestOtp, submitDriverApplication, verifyOtp } from '../api'
 import MapView from '../components/MapView'
 import ChatBox from '../components/ChatBox'
 import OtpInput from '../components/OtpInput'
 
-type Stage = 'auth' | 'home'
+type Stage = 'apply' | 'pending' | 'otp' | 'home'
 type Tab = 'board' | 'requests' | 'earnings' | 'documents'
 
 export default function DriverApp() {
-  const [stage, setStage] = useState<Stage>('auth')
+  const [stage, setStage] = useState<Stage>('apply')
+  // --- application form (all four fields are required) ---
+  const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
+  const [mobile, setMobile] = useState('')
+  const [licenceNumber, setLicenceNumber] = useState('')
+  const [licencePhoto, setLicencePhoto] = useState('')
+  const [licencePhotoName, setLicencePhotoName] = useState('')
+  const [applicationId, setApplicationId] = useState('')
+  const [appStatus, setAppStatus] = useState('')
+  const [statusEmail, setStatusEmail] = useState('')
+  const [busy, setBusy] = useState(false)
+  // --- OTP (approved drivers only) ---
   const [otp, setOtp] = useState('')
   const [otpSent, setOtpSent] = useState(false)
   const [error, setError] = useState('')
@@ -35,10 +49,69 @@ export default function DriverApp() {
       .finally(() => setRidesLoading(false))
   }, [stage])
 
+  const onPhotoPicked = (file: File | undefined) => {
+    setError('')
+    if (!file) return
+    if (!file.type.startsWith('image/')) { setError('Licence photo must be an image (JPG, PNG or WebP).'); return }
+    if (file.size > 5 * 1024 * 1024) { setError('Licence photo must be under 5 MB.'); return }
+    const reader = new FileReader()
+    reader.onload = () => {
+      setLicencePhoto(String(reader.result || ''))
+      setLicencePhotoName(file.name)
+    }
+    reader.readAsDataURL(file)
+  }
+
+  const submitApplication = async () => {
+    if (!fullName.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !mobile.trim() || !licenceNumber.trim() || !licencePhoto) {
+      setError('Fill in all four: full name, email, mobile number, licence number — and attach a photo of your licence.')
+      return
+    }
+    setError('')
+    setBusy(true)
+    const r = await submitDriverApplication({ name: fullName.trim(), email: email.trim(), mobile: mobile.trim(), licenceNumber: licenceNumber.trim(), licencePhoto })
+    setBusy(false)
+    if (!r.ok) { setError(r.error || 'Could not submit your application. Try again.'); return }
+    setApplicationId(r.applicationId || '')
+    setAppStatus('pending')
+    setStage('pending')
+  }
+
+  const checkStatus = async (checkEmail: string) => {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(checkEmail)) { setError('Enter a valid email address to check your application.'); return }
+    setError('')
+    setBusy(true)
+    const r = await getDriverApplicationStatus(checkEmail.trim())
+    setBusy(false)
+    if (!r.ok) { setError(r.error || 'Could not check your application. Try again.'); return }
+    if (r.status === 'approved') {
+      setEmail(checkEmail.trim())
+      setAppStatus('approved')
+      setStage('otp')
+    } else if (r.status === 'pending') {
+      setEmail(checkEmail.trim())
+      setApplicationId(r.applicationId || '')
+      setAppStatus('pending')
+      setStage('pending')
+    } else if (r.status === 'rejected') {
+      setError('Your application was not approved. You can apply again below with your licence details.')
+    } else {
+      setError('No application found for that email — apply below to get started.')
+    }
+  }
+
   const sendOtp = async () => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setError('Enter a valid email address.'); return }
     setError('')
-    await requestOtp(email)
+    setBusy(true)
+    // Driver OTP is gated on the backend: only an APPROVED application gets a code.
+    const r = await requestOtp(email, 'driver')
+    setBusy(false)
+    if (!r.ok) {
+      if (r.driverStatus === 'pending') { setAppStatus('pending'); setStage('pending') }
+      setError(r.error || 'Could not send the code. Try again.')
+      return
+    }
     setOtpSent(true)
   }
   const doVerify = async () => {
@@ -62,18 +135,72 @@ export default function DriverApp() {
     setTab('board')
   }
 
-  if (stage === 'auth') {
+  // --- before approval: application form, then "under review" ---
+  if (stage === 'apply') {
     return (
       <div className="panel narrow">
-        <h2>Driver sign-in</h2>
-        <p className="muted">Drivers sign in separately from customers — email + 6-digit code.</p>
+        <h2>Drive with WA Transport</h2>
+        <p className="muted">Drivers are approved first — there is no direct sign-in here. Apply with your licence details, the owner reviews your application, and only after approval do you get a sign-in code by email.</p>
+        <div className="field"><label>Full name (as on your licence)</label>
+          <input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="e.g. Ahmed Khan" />
+        </div>
+        <div className="field"><label>Email</label>
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="driver@example.com" />
+        </div>
+        <div className="field"><label>Mobile number</label>
+          <input type="tel" value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="04XX XXX XXX" />
+        </div>
+        <div className="field"><label>Driving licence number</label>
+          <input value={licenceNumber} onChange={(e) => setLicenceNumber(e.target.value)} placeholder="Your NSW licence number" />
+        </div>
+        <div className="field"><label>Photo of your driving licence</label>
+          <input type="file" accept="image/*" onChange={(e) => onPhotoPicked(e.target.files?.[0])} />
+          {licencePhotoName && <p className="muted">Attached: {licencePhotoName}</p>}
+          {licencePhoto && <img src={licencePhoto} alt="Licence preview" style={{ maxWidth: '100%', borderRadius: 8, marginTop: 8 }} />}
+          <p className="muted">JPG, PNG or WebP, under 5 MB. Only the owner sees this photo.</p>
+        </div>
+        {error && <p className="error">{error}</p>}
+        <button className="btn primary block" disabled={busy} onClick={submitApplication}>{busy ? 'Submitting…' : 'Submit my application'}</button>
+        <hr />
+        <p className="muted">Already applied? Check your application status:</p>
+        <div className="field"><label>Your email</label>
+          <input type="email" value={statusEmail} onChange={(e) => setStatusEmail(e.target.value)} placeholder="driver@example.com" />
+        </div>
+        <button className="btn ghost block" disabled={busy} onClick={() => checkStatus(statusEmail)}>Check my application</button>
+      </div>
+    )
+  }
+
+  if (stage === 'pending') {
+    return (
+      <div className="panel narrow">
+        <h2>Application under review</h2>
+        <p>Thanks, {fullName || 'driver'} — your application{applicationId ? ` (${applicationId})` : ''} has been submitted and is waiting for the owner to review it.</p>
+        <p className="muted">You’ll get your sign-in code by email only after approval. No code is sent while your application is under review, and a rejected application gets no code at all.</p>
+        {appStatus && <p className="muted">Status: <strong>{appStatus}</strong></p>}
+        {error && <p className="error">{error}</p>}
+        <button className="btn primary block" disabled={busy} onClick={() => checkStatus(email)}>Check if I’m approved yet</button>
+        <button className="link-btn" onClick={() => setStage('apply')}>Back to the application form</button>
+        {isMockMode && (
+          <p className="note">Demo mode — no backend yet. <button className="link-btn" onClick={() => { demoApproveDriverApplication(); setStage('otp') }}>Simulate owner approval</button> to preview the sign-in step.</p>
+        )}
+      </div>
+    )
+  }
+
+  // --- approved drivers only: email OTP sign-in ---
+  if (stage === 'otp') {
+    return (
+      <div className="panel narrow">
+        <h2>Driver sign-in — approved ✓</h2>
+        <p className="muted">Your application was approved. Sign in with the 6-digit code sent to your email.</p>
         {!otpSent ? (
           <>
             <div className="field"><label>Driver email</label>
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="driver@example.com" />
             </div>
             {error && <p className="error">{error}</p>}
-            <button className="btn primary block" onClick={sendOtp}>Send me the code</button>
+            <button className="btn primary block" disabled={busy} onClick={sendOtp}>{busy ? 'Sending…' : 'Send me the code'}</button>
           </>
         ) : (
           <>

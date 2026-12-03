@@ -14,6 +14,7 @@ class MemoryStore {
     this.otps = new Map(); // email -> { codeHash, expiresAt, attempts }
     this.sessions = new Map(); // token -> { email, role, expiresAt }
     this.counters = new Map(); // dayKey -> n (ride id sequence)
+    this.driverApplications = new Map(); // id -> application (pending/approved/rejected)
   }
 
   async getFares() { return { ...this.fares }; }
@@ -60,6 +61,39 @@ class MemoryStore {
   async saveSession(token, session) { this.sessions.set(token, session); }
   async getSession(token) { return this.sessions.get(token) || null; }
   async deleteSession(token) { this.sessions.delete(token); }
+
+  // --- driver applications (approval-first onboarding) ---
+  async nextDriverSeq() {
+    const key = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const n = (this.counters.get(`driver-${key}`) || 0) + 1;
+    this.counters.set(`driver-${key}`, n);
+    return { key, n };
+  }
+  async createDriverApplication(app) { this.driverApplications.set(app.id, app); return app; }
+  async getDriverApplication(id) { return this.driverApplications.get(id) || null; }
+  async listDriverApplications(status) {
+    const all = [...this.driverApplications.values()]
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    return status ? all.filter((a) => a.status === status) : all;
+  }
+  async getLatestDriverApplication(email) {
+    const list = [...this.driverApplications.values()]
+      .filter((a) => a.email === email)
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    return list[0] || null;
+  }
+  async getApprovedDriverApplication(email) {
+    const list = [...this.driverApplications.values()]
+      .filter((a) => a.email === email && a.status === 'approved')
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    return list[0] || null;
+  }
+  async updateDriverApplication(id, patch) {
+    const app = this.driverApplications.get(id);
+    if (!app) return null;
+    Object.assign(app, patch, { updatedAt: new Date().toISOString() });
+    return app;
+  }
 }
 
 class MongoStore {
@@ -71,6 +105,7 @@ class MongoStore {
     this.otpsCol = db.collection('otps');
     this.sessionsCol = db.collection('sessions');
     this.countersCol = db.collection('counters');
+    this.driverApplicationsCol = db.collection('driver_applications');
   }
 
   async getFares() {
@@ -137,6 +172,54 @@ class MongoStore {
   }
   async getSession(token) { return this.sessionsCol.findOne({ _id: token }); }
   async deleteSession(token) { await this.sessionsCol.deleteOne({ _id: token }); }
+
+  // --- driver applications (approval-first onboarding) ---
+  async nextDriverSeq() {
+    const key = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const doc = await this.countersCol.findOneAndUpdate(
+      { _id: `driver-${key}` },
+      { $inc: { seq: 1 } },
+      { upsert: true, returnDocument: 'after' },
+    );
+    return { key, n: doc.seq };
+  }
+  async createDriverApplication(app) {
+    await this.driverApplicationsCol.insertOne({ ...app, _id: app.id });
+    return app;
+  }
+  async getDriverApplication(id) {
+    const doc = await this.driverApplicationsCol.findOne({ _id: id });
+    if (!doc) return null;
+    delete doc._id;
+    return doc;
+  }
+  async listDriverApplications(status) {
+    const query = status ? { status } : {};
+    const docs = await this.driverApplicationsCol.find(query).sort({ createdAt: -1 }).toArray();
+    return docs.map((d) => { delete d._id; return d; });
+  }
+  async getLatestDriverApplication(email) {
+    const docs = await this.driverApplicationsCol.find({ email }).sort({ createdAt: -1 }).limit(1).toArray();
+    if (!docs[0]) return null;
+    delete docs[0]._id;
+    return docs[0];
+  }
+  async getApprovedDriverApplication(email) {
+    const doc = await this.driverApplicationsCol.findOne({ email, status: 'approved' }, { sort: { createdAt: -1 } });
+    if (!doc) return null;
+    delete doc._id;
+    return doc;
+  }
+  async updateDriverApplication(id, patch) {
+    const res = await this.driverApplicationsCol.findOneAndUpdate(
+      { _id: id },
+      { $set: { ...patch, updatedAt: new Date().toISOString() } },
+      { returnDocument: 'after' },
+    );
+    if (!res) return null;
+    delete res._id;
+    return res;
+  }
 }
 
 async function createStore() {
