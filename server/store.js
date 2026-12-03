@@ -230,7 +230,10 @@ async function createStore() {
   }
   const { MongoClient } = require('mongodb');
   const dbName = process.env.MONGODB_DB || 'wa-transport';
-  const client = new MongoClient(uri);
+  // Fail fast (10s) instead of hanging ~30s when MongoDB is unreachable or
+  // the credentials are wrong, so the exact error lands in the Render logs
+  // and the service falls back to memory with a clear reason.
+  const client = new MongoClient(uri, { serverSelectionTimeoutMS: 10000 });
   await client.connect();
   const db = client.db(dbName);
   // TTL cleanup for expired OTPs/sessions (best effort; harmless if it fails).
