@@ -34,7 +34,7 @@ const app = express();
 app.use(express.json({ limit: '8mb' }));
 
 // CORS: only the WA Transport frontend origins, plus localhost for dev.
-const allowedOrigins = (process.env.CORS_ORIGINS || 'https://watransport.com.au,https://www.watransport.com.au,https://wa-transport.pages.dev,https://wa-transport-nextjs.pages.dev,http://localhost:5173,http://localhost:3000')
+const allowedOrigins = (process.env.CORS_ORIGINS || 'https://wa-transport-nextjs.pages.dev,https://watransport.com.au,https://www.watransport.com.au,http://localhost:5173,http://localhost:3000')
   .split(',').map((s) => s.trim()).filter(Boolean);
 app.use(cors({
   origin(origin, cb) {
