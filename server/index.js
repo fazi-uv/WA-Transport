@@ -15,7 +15,7 @@ const express = require('express');
 const cors = require('cors');
 const fs = require('fs');
 const { createStore } = require('./store');
-const { isConfigured, sendOtpEmail } = require('./mail');
+const { isConfigured, getEmailSender, sendOtpEmail } = require('./mail');
 const {
   validateApplication, saveLicencePhoto, publicApplication, uploadsDir,
 } = require('./drivers');
@@ -110,9 +110,10 @@ app.get('/api/health', (req, res) => {
     service: 'wa-transport-api',
     storage: storageKind,
     emailConfigured: isConfigured(),
-    // Outbound mail is Gmail SMTP only. Cloudflare Email Routing is inbound
-    // forwarding only and cannot send OTPs.
-    emailSender: 'gmail-smtp',
+    // Outbound mail: Brevo HTTP API when BREVO_API_KEY is set, Gmail SMTP
+    // as fallback. Cloudflare Email Routing is inbound forwarding only
+    // and cannot send OTPs.
+    emailSender: getEmailSender(),
     time: new Date().toISOString(),
   });
 });
@@ -148,7 +149,7 @@ app.post('/api/auth/request-otp', async (req, res) => {
     return res.json({ ok: false, error: 'Too many codes requested. Wait a minute and try again.' });
   }
   if (!isConfigured()) {
-    return res.json({ ok: false, error: 'Email sending is not set up yet. The owner needs to add the Gmail SMTP details in Render.' });
+    return res.json({ ok: false, error: 'Email sending is not set up yet. The owner needs to add the email details (Brevo API key or Gmail SMTP) in Render.' });
   }
   const code = newOtpCode();
   await store.saveOtp(email, {
@@ -488,7 +489,7 @@ async function start() {
     storageKind = 'memory';
   }
   app.listen(PORT, () => {
-    console.log(`[wa-transport] API listening on port ${PORT} (storage: ${storageKind}, email: ${isConfigured() ? 'gmail-smtp configured' : 'NOT configured — OTP will not send'})`);
+    console.log(`[wa-transport] API listening on port ${PORT} (storage: ${storageKind}, email: ${isConfigured() ? `${getEmailSender()} configured` : 'NOT configured — OTP will not send'})`);
   });
 }
 
